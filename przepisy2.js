@@ -116,8 +116,8 @@ const DODATKOWE = [
 const dodatkowy = (id) => DODATKOWE.find((d) => d.id === id);
 /* kolejność odkrywania: 1 przepis babci i 2 Heli za każdy ukończony dzień */
 const ZA_DZIEN = { kiedys: 1, dzis: 2 };
-const dzienOdkrycia = (d) => d.dar ? 99 : Math.floor(DODATKOWE.filter((x) => x.w === d.w && !x.dar).indexOf(d) / ZA_DZIEN[d.w]) + 1;
-const odkrytyDodatek = (d) => d.dar ? pamiatka(d.dar) : graStan.dzien > dzienOdkrycia(d);
+const dzienOdkrycia = (d) => d.dar ? 1e9 : d.rok ? poziom(d.rok) : Math.floor(DODATKOWE.filter((x) => x.w === d.w && !x.dar && !x.rok).indexOf(d) / ZA_DZIEN[d.w]) + 1;
+const odkrytyDodatek = (d) => d.dar ? pamiatka(d.dar) : stanE(d.w).d > dzienOdkrycia(d);
 const odkryteDodatki = (w) => DODATKOWE.filter((d) => d.w === w && odkrytyDodatek(d));
 const czekaDodatkow = (w) => DODATKOWE.filter((d) => d.w === w && !odkrytyDodatek(d)).length;
 /* obrazek na kremowym tle, w tym samym kadrze co dania */

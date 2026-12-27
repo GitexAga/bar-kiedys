@@ -37,9 +37,27 @@ const ETAPY = {
   "blok-kiedys": [["smaz", "Rozpuść masło z kakao", "Zdejmij"], ["mieszaj", "Wmieszaj mleko w proszku"], ["kroj", "Pokrój blok"]],
   "blok-dzis": [["smaz", "Rozpuść czekoladę", "Zdejmij"], ["mieszaj", "Wmieszaj mąkę"], ["smaz", "Upiecz brownie", "Wyjmij"]]
 };
+/* DWIE OSOBNE GRY: każda kuchnia ma swój kalendarz, kasę, spiżarnię, bar i zapis.
+   graStan.d to numer dnia: 1 = 1 stycznia pierwszego roku, 365 = 31 grudnia, 366 = 1 stycznia drugiego roku i tak dalej, bez końca.
+   Każdy dzień ma też numer scenariusza (nr): 1–5 i nieparzyste od 11 to Kiedyś, 6–10 i parzyste od 12 to Dziś. Zwykły dzień to 100000 + d (Kiedyś) albo 200000 + d (Dziś), a nocne zmiany to 300001 i 400001. */
+const KOLEJ = { kiedys: [1, 2, 3, 4, 5, ...Array.from({ length: 12 }, (_, i) => 11 + i * 2)], dzis: [6, 7, 8, 9, 10, ...Array.from({ length: 12 }, (_, i) => 12 + i * 2)] };
+const epoka = (nr) => (nr >= 1000 ? Math.floor(nr / 100000) % 2 : nr > 10 ? nr % 2 : nr <= 5) ? "kiedys" : "dzis";
+const BEZ = { kiedys: 100000, dzis: 200000 }, NOC = { kiedys: 300001, dzis: 400001 };
+const DNI_M = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], MIES_D = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"];
+const dataNaDzien = (d, m) => DNI_M.slice(0, m - 1).reduce((a, b) => a + b, 0) + d; // 2 lutego -> 33
+const rokNr = (d) => Math.floor((d - 1) / 365) + 1, dataDnia = (d) => { let x = (d - 1) % 365 + 1, m = 0; while (x > DNI_M[m]) x -= DNI_M[m++]; return [x, m, rokNr(d)]; };
+const dataTekst = (d) => { const [x, m, r] = dataDnia(d); return `${x} ${MIES_D[m]}${r > 1 ? `, rok ${r}` : ""}`; };
+/* daty dwunastu dużych dni (wpisy ROK w pliku rok.js) */
+const DATY = { kiedys: [[21, 1], [12, 2], [8, 3], [6, 4], [1, 5], [1, 6], [15, 7], [22, 8], [1, 9], [10, 10], [29, 11], [24, 12]], dzis: [[7, 1], [14, 2], [21, 3], [3, 4], [2, 5], [26, 6], [20, 7], [15, 8], [19, 9], [31, 10], [11, 11], [31, 12]] };
+const DUZE = Object.fromEntries(["kiedys", "dzis"].map((e) => [e, Object.fromEntries(DATY[e].map(([d, m], i) => [dataNaDzien(d, m), KOLEJ[e][5 + i]]))]));
+const poziom = (nr) => (nr >= 1000 ? nr % 100000 : KOLEJ[epoka(nr)].indexOf(nr) < 5 ? KOLEJ[epoka(nr)].indexOf(nr) + 1 : dataNaDzien(...DATY[epoka(nr)][KOLEJ[epoka(nr)].indexOf(nr) - 5]));
+const nrDnia = (e, d) => (d <= 5 ? KOLEJ[e][d - 1] : d <= 365 && DUZE[e][d] || BEZ[e] + d);
 const NARZEDZIE = { kroj: "#c9d3ce", smaz: "#26302c", mieszaj: "#f7faf4", lej: "#f7faf4" };
 /* które dania dochodzą w kolejnych dniach (dni 1–5 to PRL, 6–10 to dziś) */
 const NOWE = [["leniwe", "jajka", "mielony", "kompot"], ["pomidorowa", "zurek", "placki"], ["zapiekanka", "nalesniki", "kogel"], ["bigos", "pierogi", "fasolka", "blok"], ["ryba", "schabowy"]];
+/* Dziś zaczyna od innych dań niż Kiedyś */
+const NOWE_E = { kiedys: NOWE, dzis: [["zapiekanka", "mielony", "kompot", "jajka"], ["nalesniki", "kogel", "leniwe"], ["pierogi", "ryba", "blok"], ["placki", "fasolka", "bigos"], ["schabowy", "zurek", "pomidorowa"]] };
+const noweDania = (nr) => NOWE_E[epoka(nr)][(poziom(nr) - 1) % 5];
 const DNI = [
   ["Otwieramy!", "Pani Halina, kierowniczka: „Ladę przetrzyj, uśmiechnij się, ale bez przesady. To jest bar mleczny.”"],
   ["Dzień zupy", "Pani Halina: „Dziś pomidorowa. I proszę nie pytać, czy z ryżem. Z ryżem.”"],
@@ -65,59 +83,69 @@ const GABLOTA = {
   kiedys: { krowki: "krówki", wafelki: "wafelki", chalka: "chałka", paczek: "pączek", drozdzowka: "drożdżówka", kisiel: "kisiel", lody: "lody" },
   dzis: { donut: "donut", makaroniki: "makaroniki", ciastko: "ciastko", babeczka: "babeczka", lody2: "lody miętowe", rogalik: "rogalik", misie: "żelki", latte: "mrożona latte", cappuccino: "cappuccino", bubble: "bubble tea", sok: "sok", smoothie: "smoothie", cola: "cola", woda: "woda", matcha: "matcha", lemoniada: "lemoniada", piwo: "piwo" }
 };
-const ULEPSZENIA = { noz: ["Ostry nóż", "Szersze pole cięcia", 60], patelnia: ["Gruba patelnia", "Więcej czasu, zanim się spali", 80], krzesla: ["Wygodne krzesła", "Klienci czekają dłużej", 90], lyzka: ["Drewniana łyżka", "Szybsze mieszanie", 50], kwiatek: ["Kwiatek na ladzie", "Napiwki większe o połowę", 120] };
+const SPRZET = { dzis: { noz: ["Nóż ceramiczny", "Szersze pole cięcia", 60], patelnia: ["Płyta indukcyjna", "Więcej czasu, zanim się spali", 80], krzesla: ["Kanapa z aksamitu", "Klienci czekają dłużej", 90], lyzka: ["Robot kuchenny", "Szybsze mieszanie", 50], kwiatek: ["Napiwek kodem QR", "Napiwki większe o połowę", 120] }, kiedys: { noz: ["Ostry nóż", "Szersze pole cięcia", 60], patelnia: ["Gruba patelnia", "Więcej czasu, zanim się spali", 80], krzesla: ["Wygodne krzesła", "Klienci czekają dłużej", 90], lyzka: ["Drewniana łyżka", "Szybsze mieszanie", 50], kwiatek: ["Kwiatek na ladzie", "Napiwki większe o połowę", 120] } };
+const sprzet = () => SPRZET[epokaGry];
 
 /* ---------- 2. STAN GRY ---------- */
-const graStan = Object.assign({ dzien: 1, zl: 0, mam: [], gwiazdki: {}, ugotowane: {}, spokojnie: false }, pamiec0("gra"));
+let epokaGry = (() => { try { return JSON.parse(localStorage.getItem("bar_wersja")) === "dzis" ? "dzis" : "kiedys"; } catch { return "kiedys"; } })();
+const PAMIEC_E = {}; // zapisy obu kuchni, gdy nie da się użyć pamięci przeglądarki
+function wczytajStan(e) {
+  let s = PAMIEC_E[e]; if (!s) { s = pamiec0("gra_" + e); if (!s.d && !s.dzien) { const st = pamiec0("gra"); s = st.dzien && (e === "kiedys" || st.dzien > 6) ? { ...st, dzien: KOLEJ[e].find((n) => n >= st.dzien) || 1001, gwiazdki: Object.fromEntries(Object.entries(st.gwiazdki || {}).filter(([n]) => epoka(+n) === e)), ozdoby: { ...st.ozdoby } } : {}; } }
+  if (!s.d && s.dzien) s.d = s.dzien >= 1000 ? 365 + s.dzien % 1000 : poziom(s.dzien); // zapis ze starszej wersji
+  s = Object.assign({ d: 1, marzenia: [], zl: 60, mam: [], gwiazdki: {}, ugotowane: {}, spokojnie: false, magazyn: {}, kartki: { jajka: 1, maslo: 1, mieso: 1, cukier: 1 }, bony: 3, sklep: { towar: null, dostawa: 0 }, znajomi: {}, ozdoby: {}, widziane: {}, lokal: 0, zaloga: {}, album: {}, odznaki: {}, celeDni: {}, karta: { ceny: {}, menu: null }, noc: 0, noce: 0, rekord: 0, dostawy: { kursy: 0, piatki: 0, suma: 0, rekord: 0 } }, s, { portfel: true });
+  s.stat = Object.assign({ dania: Object.values(s.ugotowane).reduce((a, b) => a + b, 0), ideal: 0, talerz: 0, nalesnik: 0, pierogi: 0, stoliki: 0, nikt: 0, cele: 0, plony: 0, sloiki: 0, jablka: 0, foto: 0 }, s.stat); return s;
+}
+const graStan = wczytajStan(epokaGry);
+/* zapis drugiej kuchni tylko do podglądu */
+const stanE = (e) => (e === epokaGry ? graStan : PAMIEC_E[e] ||= wczytajStan(e));
+function przelaczGre(e) { if (e === epokaGry) return; graStop(); graZapisz(); PAMIEC_E[epokaGry] = { ...graStan }; const n = stanE(e); epokaGry = e; Object.keys(graStan).forEach((k) => delete graStan[k]); Object.assign(graStan, n); delete PAMIEC_E[e]; dzisZuzyte = {}; dzisZabraklo = {}; graTab = "kalendarz"; panelO = null; nadgonCzas(); graZapisz(); }
 function pamiec0(k) { try { return JSON.parse(localStorage.getItem("bar_" + k)) || {}; } catch { return {}; } }
-const graZapisz = () => { try { localStorage.setItem("bar_gra", JSON.stringify(graStan)); } catch { /* tryb prywatny */ } };
+const graZapisz = () => { try { localStorage.setItem("bar_gra_" + epokaGry, JSON.stringify(graStan)); } catch { /* tryb prywatny */ } };
 const los = (t) => t[Math.floor(Math.random() * t.length)], tasuj = (t) => t.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-const epoka = (dzien) => (dzien <= 5 ? "kiedys" : "dzis");
-const daniaDnia = (dzien) => NOWE.slice(0, dzien <= 5 ? dzien : Math.min(5, dzien - 5)).flat();
+const daniaDnia = (dzien) => dzien > 10 ? rokDnia(dzien).m : NOWE_E[epoka(dzien)].slice(0, poziom(dzien)).flat();
 let z = null;         // trwająca zmiana (dzień pracy)
 let klatkaId = 0;     // numer animacji, żeby ją zatrzymać
 
 /* ---------- 3. EKRANY ---------- */
-function graEkran() {
-  const d = graStan.dzien, koniec = d > 10, nr = Math.min(d, 10), e = epoka(nr);
-  return `<div id="bar" class="gra"><section class="gra-start"><div><h1>${koniec ? "Bar jest Twój" : DNI[nr - 1][0]}</h1><p class="gra-wstep">${koniec ? "Za Tobą pół wieku za ladą. Możesz wrócić do dowolnego dnia i poprawić gwiazdki." : DNI[nr - 1][1]}</p>
-      <div class="rzad"><button type="button" class="guzik glowny" data-gra="dzien" data-nr="${nr}">${koniec ? "Zagraj ostatni dzień jeszcze raz" : `Zacznij dzień ${nr}`}</button><label class="spokojnie"><input type="checkbox" id="spokojnie" ${graStan.spokojnie ? "checked" : ""}> Bez pośpiechu</label></div>
-      <p class="cichy">Zamówienia masz na bonach. Klikasz klienta, robisz danie w kilku krótkich etapach i podajesz. Grasz myszką, palcem albo spacją.</p></div>
-      <div class="gra-witryna">${osoba(los(KLIENCI[e])[1], 1, 3)}${osoba(los(KLIENCI[e])[1], 1, 8)}${osoba(los(KLIENCI[e])[1], .8, 5)}</div></section>
-    ${wiesciGry()}<section class="dni"><h2>Kalendarz</h2><div class="dni-siatka">${DNI.map((x, i) => { const n = i + 1, otw = n <= graStan.dzien; return `<button type="button" class="dzien ${epoka(n)}" data-gra="dzien" data-nr="${n}" ${otw ? "" : "disabled"}><b>${n}</b><span>${otw ? x[0] : "Zamknięte"}</span><i aria-label="Gwiazdki: ${graStan.gwiazdki[n] || 0} z 3">${"★".repeat(graStan.gwiazdki[n] || 0)}${"☆".repeat(3 - (graStan.gwiazdki[n] || 0))}</i></button>`; }).join("")}</div></section>
-    ${staliHtml(wersja)}${wystrojHtml(wersja)}
-    <section class="sklepik"><h2>Zaplecze</h2><p>W kasie: <b>${graStan.zl} zł</b></p><div class="rzad" style="margin-bottom:18px"><button type="button" class="guzik" data-gra="remanent">Spiżarnia i zakupy</button><a class="guzik" href="#zeszyt">Zeszyty z przepisami</a><a class="guzik" href="#kartka">Kartki</a></div><div class="ulepszenia">${Object.entries(ULEPSZENIA).map(([k, [n, o, c]]) => { const jest = graStan.mam.includes(k); return `<div class="ulepszenie${jest ? " jest" : ""}"><b>${n}</b><span>${o}</span><button type="button" class="guzik" data-gra="kup" data-co="${k}" ${jest || graStan.zl < c ? "disabled" : ""}>${jest ? "Masz" : `${c} zł`}</button></div>`; }).join("")}</div></section></div>`;
-}
+/* ekran startowy gry (zakładki) jest w pliku sala.js */
 function graRysuj() { const el = document.getElementById("bar"); if (el) el.outerHTML = graEkran(); }
 
 function zacznijDzien(nr) {
   const e = epoka(nr); ustawWersje(e); if (graCos()) graj(false); pokazRadio(false);
-  z = { nr, e, ile: 4 + Math.ceil(nr % 5.01 / 2) + (nr > 5 ? 1 : 0), przyszlo: 0, miejsca: [null, null, null], czekaj: .3, utarg: 0, oceny: [], uciekli: 0, zrobione: [], m: null }; dzisZuzyte = {}; dzisZabraklo = {}; dostawaNaStart(nr);
-  const wstepZd = planDnia(nr, e);
-  document.getElementById("bar").innerHTML = `<div class="gra-pasek"><b>Dzień ${nr}</b><span id="gUtarg">0 zł</span><span id="gKolejka"></span><button type="button" class="guzik" data-gra="wyjdz">Zamknij bar</button></div>
-    <div class="lada${styleBaru(e)}${z.zd === "swiatlo" ? " ciemno" : ""}">${tloBaru(e, nr)}${scianaHtml(e)}<div class="goscie">${[0, 1, 2].map((i) => `<button type="button" class="gosc" data-gra="obsluz" data-i="${i}" disabled></button>`).join("")}</div><div class="blat">${ladaHtml(e)}</div></div><div class="bony">${[0, 1, 2].map((i) => `<div class="bon" data-bon="${i}"></div>`).join("")}</div><section class="stanowisko" id="stanowisko" aria-live="polite"></section>`;
-  document.getElementById("bar").scrollIntoView(); stanowiskoPuste(); if (wstepZd) pokazPrzerwe(wstepZd); let ost = performance.now(); const nrA = ++klatkaId;
-  (function petla(t) { if (nrA !== klatkaId || !z) return; const dt = Math.min(.05, Math.max(0, (t - ost) / 1000)); ost = t; if (!document.hidden) tik(dt); requestAnimationFrame(petla); })(ost);
+  z = { nr, e, tr: trudnosc(nr), rok: rokDnia(nr), stoly: Array(lokale()[graStan.lokal][3]).fill(null), licz: {}, wydane: 0, ile: nr >= 300000 ? 6 : nr > 10 ? Math.min(12, 6 + Math.floor(Math.min(365, poziom(nr)) / 120) + (rokDnia(nr).wiecej || 0) + Math.min(2, rokNr(poziom(nr)) - 1)) : 4 + Math.ceil(poziom(nr) / 2), przyszlo: 0, miejsca: [null, null, null], czekaj: .3, utarg: 0, oceny: [], uciekli: 0, zrobione: [], m: null }; dzisZuzyte = {}; dzisZabraklo = {}; dostawaNaStart(nr);
+  const wraca = graStan.przerwany?.nr === nr ? graStan.przerwany : null; z.pamiatki = []; z.premie = []; z.plan = {};
+  const wstepZd = wraca ? null : planDnia(nr, e); if (wraca) Object.assign(z, JSON.parse(JSON.stringify(wraca.z)));
+  document.getElementById("bar").innerHTML = `<div class="gra-pasek"><b>${nr >= 300000 ? "Nocna zmiana" : `${dataTekst(poziom(nr))}: ${nr > 10 ? rokDnia(nr).n : DNI[nr - 1][0]}`}</b><span id="gUtarg">0 zł</span><span id="gKolejka"></span><span id="gCel"></span><button type="button" class="guzik" data-gra="wyjdz">Zamknij bar</button></div>
+    <div class="scena-gry"><div class="lewa-g"><div class="lada${styleBaru(e)}${z.zd === "swiatlo" ? " ciemno" : ""}">${tloBaru(e, nr)}${scianaHtml(e)}<div class="goscie">${[0, 1, 2].map((i) => `<button type="button" class="gosc" data-gra="obsluz" data-i="${i}" disabled></button>`).join("")}</div><div class="blat">${ladaHtml(e)}${dekorLady()}</div></div><div class="bony">${[0, 1, 2].map((i) => `<div class="bon" data-bon="${i}"></div>`).join("")}</div></div>${salaHtml(e)}</div><section class="stanowisko" id="stanowisko" aria-live="polite"></section>`;
+  document.getElementById("bar").scrollIntoView(); stanowiskoPuste(); if (wstepZd) pokazPrzerwe(wstepZd); if (wraca) { document.getElementById("gUtarg").textContent = `${z.utarg} zł`; rysujCel(); powiedz(`Wracasz do zmiany. Obsłużeni: ${z.przyszlo} z ${z.ile}`); } let ost = performance.now(); const nrA = ++klatkaId;
+  (function petla(t) { if (nrA !== klatkaId || !z) return; const dt = Math.min(.05, Math.max(0, (t - ost) / 1000)); ost = t; if (!document.hidden) try { tik(dt); } catch (blad) { console.error("Gra:", blad); if (z?.m) { z.m = null; [0, 1, 2].forEach(rysujGoscia); stanowiskoPuste("Kto następny?"); } } requestAnimationFrame(petla); })(ost);
 }
+/* save w środku dnia: po każdym kliencie zapisuje się, ilu już było i ile zarobiłaś */
+function zapiszZmiane() {
+  if (!z) return; const ilu = z.oceny.length + z.uciekli; if (!ilu || ilu >= z.ile) return; const { nr, ile, utarg, oceny, uciekli, zrobione, licz, plan, premie, pamiatki, zd, hit, sloiki } = z;
+  graStan.przerwany = { nr, z: { ile, utarg, oceny, uciekli, zrobione, licz, plan, premie, pamiatki, zd, hit, sloiki, przyszlo: ilu } }; graZapisz();
+}
+const wToku = (nr) => (graStan.przerwany?.nr === nr ? graStan.przerwany.z : null);
 /* ściana za klientami: tablica z menu, lampy i półka */
 function tloBaru(e, nr) {
+  if (e === "dzis") return tloBaruDzis(nr);
   const st = e === "kiedys", dania = daniaDnia(nr).slice(-5), lampa = (x) => `<path d="M${x} 0V34" stroke="${st ? "#66756b" : "#c9a46b"}" stroke-width="3"/><path d="M${x - 26} 56Q${x} 14 ${x + 26} 56Z" fill="${st ? "#c8301c" : "#f2b632"}"/><circle cx="${x}" cy="58" r="8" fill="#fff3c4"/>`;
-  return `<svg class="tlo-baru" viewBox="0 0 1180 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g class="lampy">${lampa(392)}${lampa(788)}</g><g transform="translate(470 34)"><rect width="240" height="${40 + dania.length * 22}" rx="4" fill="${st ? "#fbfdf8" : "#0b1814"}" stroke="${st ? "#0f6b52" : "#c9a46b"}" stroke-width="5"/><text x="120" y="28" text-anchor="middle" class="tb-n" fill="${st ? "#c8301c" : "#f2b632"}">${st ? "DZIŚ W BARZE" : "Karta"}</text>${dania.map((id, i) => `<text x="16" y="${50 + i * 22}" class="tb" fill="${st ? "#14241d" : "#f1f3e9"}">${!st && danieO(id).dzisNazwa || danieO(id).nazwa}</text>`).join("")}</g>
+  return `<svg class="tlo-baru" viewBox="0 0 1180 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g class="lampy">${lampa(392)}${lampa(788)}</g><g transform="translate(470 34)"><rect width="240" height="${40 + dania.length * 22}" rx="4" fill="${st ? "#fbfdf8" : "#0b1814"}" stroke="${st ? "#0f6b52" : "#c9a46b"}" stroke-width="5"/><text x="120" y="28" text-anchor="middle" class="tb-n" fill="${st ? "#c8301c" : "#f2b632"}">${st ? "DZIŚ W BARZE" : "Karta"}</text>${dania.map((id, i) => `<text x="16" y="${50 + i * 22}" class="tb" fill="${st ? "#14241d" : "#f1f3e9"}">${!st && danieO(id)?.dzisNazwa || danieO(id)?.nazwa}</text>`).join("")}</g>
     <g transform="translate(884 74)"><rect y="62" width="216" height="9" fill="${st ? "#8a4f2b" : "#c9a46b"}"/>${[["#f7eeb8", 26, 44], ["#0f6b52", 30, 36], ["#c8301c", 22, 52], ["#d9a441", 32, 40], ["#3577b8", 24, 48]].map(([k, w, h], i) => `<rect x="${12 + i * 41}" y="${62 - h}" width="${w}" height="${h}" rx="4" fill="${k}" opacity="${st ? 1 : .75}"/>`).join("")}</g>
     <g transform="translate(150 78)"><circle r="42" fill="#fff" stroke="${st ? "#0f6b52" : "#c9a46b"}" stroke-width="6"/><path d="M0 0V-26M0 0L17 10" stroke="#14241d" stroke-width="5" stroke-linecap="round"/></g></svg>`;
 }
-function stanowiskoPuste(tekst) { const s = document.getElementById("stanowisko"); if (s) s.innerHTML = `<div class="pusto-st"><h2>${tekst || (z.przyszlo ? "Kto następny?" : "Drzwi otwarte")}</h2><p>Kliknij klienta, żeby zacząć jego zamówienie.</p></div>`; }
+function stanowiskoPuste(tekst) { const s = document.getElementById("stanowisko"); if (s) s.innerHTML = `<div class="pusto-st"><h2>${tekst || (z.przyszlo ? "Kto następny?" : "Drzwi otwarte")}</h2><p>Kliknij klienta, żeby zacząć jego zamówienie.</p></div>`; if (s && innerWidth < 861) document.getElementById("bar").scrollIntoView({ block: "start" }); }
 function koniecDnia() {
-  zamknijZdarzenie();
+  zamknijZdarzenie(); delete graStan.przerwany;
   const n = z.oceny.length, sr = n ? z.oceny.reduce((a, b) => a + b, 0) / n : 0, udzial = n / z.ile, gw = udzial < .5 ? 0 : sr >= 82 && !z.uciekli ? 3 : sr >= 62 ? 2 : 1, { nr, utarg, e } = z, dania = [...new Set(z.zrobione)];
-  graStan.zl += utarg; graStan.gwiazdki[nr] = Math.max(graStan.gwiazdki[nr] || 0, gw); const nowy = gw && nr === graStan.dzien; if (nowy) graStan.dzien++; const noweKartki = gw ? dajKartki(nowy ? 3 + gw : gw, Math.min(graStan.dzien, 10)) : {}, noweStrony = nowy ? nowePrzepisy(nr) : []; graZapisz(); klatkaId++; const bylo = z; z = null;
-  document.getElementById("bar").innerHTML = `<section class="podsumowanie"><h1>${gw ? "Koniec dnia" : "Trudny dzień"}</h1><p class="gwiazdy" aria-label="${gw} z 3 gwiazdek">${[1, 2, 3].map((i) => `<span class="${i <= gw ? "tak" : ""}" style="animation-delay:${i * .25}s">★</span>`).join("")}</p>
-    <p class="gra-wstep">${nr === 5 && gw ? "Pani Halina nic nie powiedziała, ale wzięła dokładkę." : nr === 10 && gw ? "Pani Halina odłożyła widelec i powiedziała: „No, nareszcie ktoś umie smażyć.”" : gw === 3 ? "Wszyscy wyszli najedzeni i uśmiechnięci." : gw ? "Bar działa, klienci wrócą." : "Połowa klientów wyszła głodna. Spróbuj jeszcze raz."}</p>
-    <dl class="rachunek"><dt>Obsłużeni klienci</dt><dd>${n} z ${bylo.ile}</dd><dt>Średnia ocena dań</dt><dd>${Math.round(sr)}%</dd><dt>Utarg z napiwkami</dt><dd>${utarg} zł</dd>${bylo.premie.map(([t, k]) => `<dt>${t}</dt><dd>${k > 0 ? "+" : k < 0 ? "−" : ""}${Math.abs(k)} zł</dd>`).join("")}<dt>Zabrakło w spiżarni</dt><dd>${Object.keys(dzisZabraklo).map((p) => PRODUKTY[p][0]).join(", ") || "niczego"}</dd></dl>
-    ${bylo.pamiatki.length ? `<h2>Nowa pamiątka</h2><div class="pamiatki-siatka">${bylo.pamiatki.map(pamiatkaKarta).join("")}</div>` : ""}
-    ${gw ? `<h2>${epoka(Math.min(graStan.dzien, 10)) === "kiedys" ? "Nowe kartki" : "Nowe kupony"}</h2><div class="karty nowe">${listaKartek(noweKartki, epoka(Math.min(graStan.dzien, 10)))}</div>` : ""}
+  const place = placeZalogi(); graStan.zl += utarg - place; if (nr < 300000) graStan.gwiazdki[nr] = Math.max(graStan.gwiazdki[nr] || 0, gw); if (nr < 300000) graStan.rekord = Math.max(graStan.rekord, utarg); if (nr >= 300000) { graStan.noc = 0; if (gw) graStan.noce++; } else if (gw) { graStan.noc = 1; pora(e); } const nowy = gw && nr === nastepnyDzien(); if (nowy) graStan.d++; const noweKartki = gw ? dajKartki(nowy ? 3 + gw : gw, nastepnyDzien()) : {}, noweStrony = nowy ? nowePrzepisy(nr) : []; const zRoku = gw ? nagrodaRoku(nr) : ""; graZapisz(); klatkaId++; const bylo = z; z = null; const odzn = sprawdzOdznaki(true);
+  document.getElementById("bar").innerHTML = `<section class="podsumowanie"><h1>${nr >= 300000 && gw ? "Koniec nocy" : gw ? "Koniec dnia" : "Trudny dzień"}</h1><p class="gwiazdy" aria-label="${gw} z 3 gwiazdek">${[1, 2, 3].map((i) => `<span class="${i <= gw ? "tak" : ""}" style="animation-delay:${i * .25}s">★</span>`).join("")}</p>
+    <p class="gra-wstep">${nr >= 300000 ? (gw ? "Świta. Ostatni gość zostawił napiwek i zgasił lampę." : "Noc była długa. Prześpij się i spróbuj jutro.") : nowy && poziom(nr) % 365 === 0 ? `${e === "kiedys" ? "Pani Halina kładzie klucze na ladzie. „Rok temu mówiłam, że nie dasz rady. Myliłam się. Nie przyzwyczajaj się.”" : "Hela liczy utarg trzeci raz i nie wierzy. „Babcia dzwoniła” – mówi. „Pytała, czy domyłaś blat.”"} Za Tobą cały rok. Jutro 1 stycznia i rok ${rokNr(graStan.d)}: ${haslaRoku(rokNr(graStan.d), e)[0].toLowerCase()}.` : nr === 5 && gw ? "Pani Halina nic nie powiedziała, ale wzięła dokładkę." : nr === 10 && gw ? "Pani Halina odłożyła widelec i powiedziała: „No, nareszcie ktoś umie smażyć.”" : gw === 3 ? "Wszyscy wyszli najedzeni i uśmiechnięci." : gw ? "Bar działa, klienci wrócą." : "Połowa klientów wyszła głodna. Spróbuj jeszcze raz."}</p>
+    <dl class="rachunek"><dt>Obsłużeni klienci</dt><dd>${n} z ${bylo.ile}</dd><dt>Średnia ocena dań</dt><dd>${Math.round(sr)}%</dd><dt>Utarg z napiwkami</dt><dd>${utarg} zł</dd>${bylo.sloiki ? `<dt>Sprzedane słoiki</dt><dd>${bylo.sloiki}</dd>` : ""}${bylo.premie.map(([t, k]) => `<dt>${t}</dt><dd>${k > 0 ? "+" : k < 0 ? "−" : ""}${Math.abs(k)} zł</dd>`).join("")}${place ? `<dt>Wypłaty dla załogi</dt><dd>−${place} zł</dd>` : ""}<dt>Zabrakło w spiżarni</dt><dd>${Object.keys(dzisZabraklo).map((p) => PRODUKTY[p][0]).join(", ") || "niczego"}</dd></dl>
+    <p class="zapis-gry"><b>Gra zapisana.</b> Następnym razem zaczniesz: ${nazwaDnia(nastepnyDzien())}.</p>${zRoku}${odzn}${bylo.pamiatki.length ? `<h2>Nowa pamiątka</h2><div class="pamiatki-siatka">${bylo.pamiatki.map(pamiatkaKarta).join("")}</div>` : ""}
+    ${gw ? `<h2>${epoka(nastepnyDzien()) === "kiedys" ? "Nowe kartki" : "Nowe kupony"}</h2><div class="karty nowe">${listaKartek(noweKartki, epoka(nastepnyDzien()))}</div>` : ""}
     ${["kiedys", "dzis"].map((w) => { const l = noweStrony.filter((x) => x[1] === w).reverse(); return l.length ? `<h2>${w === "kiedys" ? "Nowe w zeszycie babci" : "Nowe w zeszycie Heli"}</h2><div class="karty nowe">${l.map(([id]) => `<a class="strona-n" href="#zeszyt/${id}" data-wersja-talonu="${w}">${obraz(id, w)}<b>${nazwaStrony(id, w)}</b></a>`).join("")}</div>` : ""; }).join("")}
-    <div class="rzad"><button type="button" class="guzik glowny" data-gra="remanent">Dalej: sprawdź spiżarnię</button><button type="button" class="guzik" data-gra="dzien" data-nr="${nr}">Powtórz dzień</button><button type="button" class="guzik" data-gra="menu">Kalendarz</button></div>
+    <div class="rzad"><button type="button" class="guzik glowny" data-gra="remanent">Dalej: sprawdź spiżarnię</button><button type="button" class="guzik" data-gra="dzien" data-nr="${nr}" ${nr >= 300000 ? "hidden" : ""}>Powtórz</button>${nr < 300000 && gw && mogeNoc() ? `<button type="button" class="guzik" data-gra="dzien" data-nr="${NOC[e]}">Nocna zmiana</button>` : ""}<a class="guzik" href="#aparat">Zrób zdjęcie</a><button type="button" class="guzik" data-gra="menu">Kalendarz</button></div>
     ${dania.length ? `<h2>Ugotuj to naprawdę</h2><ul class="propozycje prawdziwe">${dania.map((id) => `<li><a class="propozycja" href="#danie/${id}" data-wersja-talonu="${e}"><span class="mini">${obraz(id, e)}</span><span><h3>${danieO(id)[e].tytul}</h3><small>${czas(danieO(id)[e].czas)}</small></span></a></li>`).join("")}</ul>` : ""}</section>`;
   scrollTo(0, 0); if (gw) fanfara();
 }
@@ -139,12 +167,12 @@ function osoba(cechy, nastroj, ziarno = 1) {
 }
 function wpusc() {
   const i = z.miejsca.findIndex((m) => !m); if (i < 0 || z.przyszlo >= z.ile) return;
-  const jest = z.miejsca.filter(Boolean).map((k) => k.n), [n, cechy] = los(KLIENCI[z.e].filter((k) => !jest.includes(k[0]) && !Object.values(STALI).some((s) => s.n === k[0]))), pula = daniaDnia(z.nr), swieze = NOWE[(z.nr - 1) % 5];
-  const g = goscPlanu(z.przyszlo), id = g.id ? g.id : z.przyszlo < 2 ? swieze[z.przyszlo % swieze.length] : los(pula), cierpl = (graStan.mam.includes("krzesla") ? 1.3 : 1) * (92 - z.nr * 2.4) * urokBaru(z.e) * (ZDARZENIA[z.zd]?.cierpl || 1);
-  z.miejsca[i] = { n, cechy, id, max: cierpl, zostalo: cierpl, ziarno: Math.floor(Math.random() * 99) + 1, tekst: (g.wzor || los(TEKSTY[z.e].zamow)).replaceAll("%", danieO(id)[z.e].tytul.toLowerCase()).replace(/^./, (l) => l.toUpperCase()), stan: "czeka", nastroj: 2, nrBonu: z.przyszlo + 1, ...(g.n && { n: g.n, cechy: g.cechy }), ...(g.ziarno && { ziarno: g.ziarno }), staly: g.staly, gosc: g.gosc };
+  const jest = z.miejsca.filter(Boolean).map((k) => k.n), [n, cechy] = los((z.nr >= 300000 ? KLIENCI_NOC : KLIENCI)[z.e].filter((k) => !jest.includes(k[0]) && !Object.values(STALI).some((s) => s.n === k[0]))), pula = daniaDnia(z.nr), swieze = z.rok ? z.rok.m : noweDania(z.nr);
+  const g = goscPlanu(z.przyszlo), id = g.id ? g.id : z.przyszlo < 2 ? swieze[z.przyszlo % swieze.length] : losZKarty(pula), cierpl = CENY_C[cenaK(id)] * (graStan.mam.includes("krzesla") ? 1.3 : 1) * (92 - z.tr * 2.4) * urokBaru(z.e) * (graStan.zaloga.kasia ? 1.2 : 1) * (ZDARZENIA[z.zd]?.cierpl || 1);
+  z.miejsca[i] = { n, cechy, id, max: cierpl, zostalo: cierpl, ziarno: Math.floor(Math.random() * 99) + 1, tekst: (g.wzor || los(TEKSTY[z.e].zamow)).replaceAll("%", danieO(id)[z.e].tytul.toLowerCase()).replace(/(^|[.!?] )(\p{L})/gu, (_, a, l) => a + l.toUpperCase()), stan: "czeka", nastroj: 2, nrBonu: z.przyszlo + 1, ...(g.n && { n: g.n, cechy: g.cechy }), ...(g.ziarno && { ziarno: g.ziarno }), staly: g.staly, gosc: g.gosc };
   if (z.przyszlo && Math.random() < .5) { const k = z.miejsca[i]; k.dodatek = los(Object.keys(GABLOTA[z.e]).filter((x) => x !== "piwo" || !/dziecko/.test(k.cechy))); }
-  if (z.zd === "upal") z.miejsca[i].dodatek = los(NAPOJE);
-  z.przyszlo++; z.czekaj = Math.max(6, 15 - z.nr * .6) + Math.random() * 5; ton(880, .25, "sine", .06); ton(1175, .3, "sine", .05, .12); rysujGoscia(i);
+  if (!z.rok && z.zd === "upal") z.miejsca[i].dodatek = los(NAPOJE);
+  wchodziNaSale(z.miejsca[i]); z.przyszlo++; z.czekaj = (z.rok?.tlok ? .55 : 1) * Math.max(6, 15 - z.tr * .6) + Math.random() * 5; ton(880, .25, "sine", .06); ton(1175, .3, "sine", .05, .12); rysujGoscia(i);
 }
 function rysujGoscia(i) {
   const el = document.querySelector(`.gosc[data-i="${i}"]`), k = z?.miejsca[i]; if (!el) return; rysujBon(i);
@@ -152,7 +180,7 @@ function rysujGoscia(i) {
   const robi = z.m?.i === i; el.disabled = k.stan !== "czeka" || !!z.m || !!z.pauza; el.className = `gosc jest ${k.stan}${robi ? " robi" : ""}`;
   el.innerHTML = `<span class="chmurka">${k.tekst}</span>${osoba(k.cechy, k.zostalo / k.max, k.ziarno)}<span class="imie">${k.n}</span><span class="cierpliwosc"><i style="width:${(k.zostalo / k.max) * 100}%"></i></span>`;
 }
-function odchodzi(i, stan, tekst) { const k = z.miejsca[i]; k.stan = stan; k.tekst = tekst; rysujGoscia(i); const zm = z; setTimeout(() => { if (z !== zm) return; z.miejsca[i] = null; rysujGoscia(i); czyKoniec(); }, 2300); }
+function odchodzi(i, stan, tekst) { const k = z.miejsca[i]; k.stan = stan; k.tekst = tekst; rysujGoscia(i); if (k.staly || k.gosc) Object.keys(z.plan).forEach((n) => { if (z.plan[n].staly === k.staly && z.plan[n].gosc === k.gosc) delete z.plan[n]; }); zapiszZmiane(); const zm = z; setTimeout(() => { if (z !== zm) return; z.miejsca[i] = null; rysujGoscia(i); if (stan === "najedzony") posadz(k); czyKoniec(); }, 2300); }
 
 /* ---------- 5. MINIGRY ---------- */
 function obsluz(i) {
@@ -162,6 +190,7 @@ function obsluz(i) {
   const prod = produktyDania(klucz), sa = prod.filter((p) => zostalo(p)), nieMa = prod.filter((p) => !zostalo(p));
   sa.forEach((p) => { graStan.magazyn[p]--; dzisZuzyte[p] = (dzisZuzyte[p] || 0) + 1; }); nieMa.forEach((p) => { dzisZabraklo[p] = 1; });
   etapy.splice(sa.length ? 1 : 0, sa.length ? 0 : 1, ...nieMa.slice(0, 2).map((p) => ["brak", `Zabrakło: ${PRODUKTY[p][0]}`, p]));
+  if (graStan.zaloga.mietek) { const q = etapy.findIndex((x) => x[0] === "kroj"); if (q >= 0 && Math.random() < .55) etapy[q] = ["pomoc", etapy[q][1]]; }
   if (k.dodatek) etapy.push(["gablota", "Coś z gabloty"]); if (z.zd === "terminal") etapy.push(["reszta", "Wydaj resztę"]);
   z.m = { i, k, klucz, sa, etapy, nr: 0, punkty: [], gra: null }; [0, 1, 2].forEach(rysujGoscia); etap();
 }
@@ -177,8 +206,8 @@ function etapKoniec(pkt) {
   const zm = z; setTimeout(() => { if (z !== zm || z.m !== m) return; m.nr++; m.nr < m.etapy.length ? etap() : podaj(); }, 850);
 }
 function podaj() {
-  const { i, k, punkty } = z.m, sr = punkty.reduce((a, b) => a + b, 0) / punkty.length, d = danieO(k.id), cena = (z.e === "kiedys" ? 8 : 14) + Math.round(d[z.e].skladniki.length), nap = Math.round(cena * (sr / 100) * (k.zostalo / k.max) * (graStan.mam.includes("kwiatek") ? .9 : .6) * (ZDARZENIA[z.zd]?.nap || 1)), razem = Math.round(cena * (.4 + sr / 166)) + nap + (z.zd === "upal" ? 4 : 0), historia = k.staly && sr >= 58 && !pamiatka(k.staly);
-  z.utarg += razem; z.oceny.push(sr); poPodaniu(k, sr); if (historia) z.pauza = true; z.zrobione.push(k.id); graStan.ugotowane[z.m.klucz] = (graStan.ugotowane[z.m.klucz] || 0) + 1; graZapisz(); const T = TEKSTY[z.e]; z.m = null;
+  const { i, k, punkty } = z.m, sr = punkty.reduce((a, b) => a + b, 0) / punkty.length, d = danieO(k.id), cena = Math.round(((z.e === "kiedys" ? 8 : 14) + d[z.e].skladniki.length) * lokale()[graStan.lokal][4] * CENY_M[cenaK(k.id)]), nap = Math.round(cena * (sr / 100) * (k.zostalo / k.max) * (graStan.mam.includes("kwiatek") ? .9 : .6) * (ZDARZENIA[z.zd]?.nap || 1) * (1 + graStan.marzenia.length * .04) * (cenaK(k.id) > 0 && sr < 75 ? .3 : 1)), razem = Math.round(cena * (.4 + sr / 166)) + nap + (z.zd === "upal" ? 4 : 0), historia = k.staly && sr >= 58 && !pamiatka(k.staly);
+  z.utarg += razem; z.oceny.push(sr); poPodaniu(k, sr); if (historia) z.pauza = true; z.zrobione.push(k.id); graStan.ugotowane[z.m.klucz] = (graStan.ugotowane[z.m.klucz] || 0) + 1; graZapisz(); sprzedajSloik(k); policzDanie(k, sr); const T = TEKSTY[z.e]; z.m = null;
   document.getElementById("stanowisko").innerHTML = `<div class="podane"><div class="podany-talerz">${obraz(k.id, z.e)}</div><div><h2>${sr >= 82 ? "Mistrzowsko!" : sr >= 58 ? "Podane" : "Poszło"}</h2><p class="kwota">+${razem} zł</p><p class="cichy">Ocena ${Math.round(sr)}%${nap ? `, w tym napiwek ${nap} zł` : ""}</p></div></div>`; ton(1318, .4, "sine", .08); ton(1760, .5, "sine", .06, .08);
   k.zostalo = sr >= 58 ? k.max : k.max * .3; odchodzi(i, "najedzony", los(sr >= 82 ? T.super : sr >= 58 ? T.ok : T.zle)); [0, 1, 2].forEach((n) => n !== i && rysujGoscia(n)); document.getElementById("gUtarg").textContent = `${z.utarg} zł`;
   if (k.staly && !historia && !pamiatka(k.staly)) powiedz(`${k.n} dziś nie w humorze. Opowie następnym razem.`);
@@ -186,7 +215,7 @@ function podaj() {
 }
 const produktyDania = (klucz) => { const [id, w] = klucz.split("-"); return [...new Set(danieO(id)[w].skladniki.map((s) => produktZ(s[2])).filter((p) => p && p !== "dodatki"))].slice(0, 5); };
 const rysSkladnik = (klucz, nr = 0) => { const p = produktyDania(klucz); return produktRys(p[nr % p.length]); };
-const kolorDania = (klucz) => (RYSUNKI[klucz].find((x) => /^#/.test(x[1]) && !/^#(3|4|5|2|7a|7f|6f)/.test(x[1])) || [0, "#d6962f"])[1];
+const kolorDania = (klucz) => ((RYSUNKI[klucz] || []).find((x) => /^#/.test(x[1]) && !/^#(3|4|5|2|7a|7f|6f)/.test(x[1])) || [0, "#d6962f"])[1];
 
 const MINI = {
   /* klikasz składniki z karteczki; po kilku razach trzeba pamiętać */
@@ -209,14 +238,14 @@ const MINI = {
   },
   /* nóż jedzie sam, tnij na kreskach */
   kroj(m, t) {
-    const kr = [16, 33, 50, 67, 84], tol = graStan.mam.includes("noz") ? 5.5 : 3.8, traf = new Map(); let x = 0, zle = 0; const v = 19 + Math.min(z.nr, 10) * 1.1, kol = /buraki/.test(t) ? "#9c1743" : /marchew/.test(t) ? "#ee7d22" : /kapust/.test(t) ? "#cfe0a4" : /łosos/.test(t) ? "#f08a5a" : /sushi/.test(t) ? "#26302c" : /banan/.test(t) ? "#f2d14a" : /dymk/.test(t) ? "#6fa53a" : /chleb/.test(t) ? "#b87a42" : /frytki/.test(t) ? "#f0d083" : /kotlet/.test(t) ? "#c97a28" : /kółka/.test(t) ? "#f3e2b5" : /ogórk/.test(t) ? "#8dbb62" : /rzodk/.test(t) ? "#d5315a" : /kiełb|chorizo/.test(t) ? "#9c3c22" : /blok|cienko/.test(t) ? "#5a3420" : /kluski|podusz/.test(t) ? "#f3e2b5" : /cebul/.test(t) ? "#a94a86" : "#e3cfa5";
+    const kr = [16, 33, 50, 67, 84], tol = graStan.mam.includes("noz") ? 5.5 : 3.8, traf = new Map(); let x = 0, zle = 0; const v = 19 + z.tr * 1.1, kol = m.etapy[m.nr][3] || /buraki/.test(t) ? "#9c1743" : /marchew/.test(t) ? "#ee7d22" : /kapust/.test(t) ? "#cfe0a4" : /łosos/.test(t) ? "#f08a5a" : /sushi/.test(t) ? "#26302c" : /banan/.test(t) ? "#f2d14a" : /dymk/.test(t) ? "#6fa53a" : /chleb/.test(t) ? "#b87a42" : /frytki/.test(t) ? "#f0d083" : /kotlet/.test(t) ? "#c97a28" : /kółka/.test(t) ? "#f3e2b5" : /ogórk/.test(t) ? "#8dbb62" : /rzodk/.test(t) ? "#d5315a" : /kiełb|chorizo/.test(t) ? "#9c3c22" : /blok|cienko/.test(t) ? "#5a3420" : /kluski|podusz/.test(t) ? "#f3e2b5" : /cebul/.test(t) ? "#a94a86" : "#e3cfa5";
     return { html: `<p class="polecenie">Tnij, gdy nóż jest nad kreską</p><div class="deska"><div class="do-krojenia" style="background:${kol}"></div>${kr.map((k, i) => `<i class="kreska-c" data-kr="${i}" style="left:${k}%"></i>`).join("")}<div class="noz" id="noz"><svg viewBox="0 0 60 150"><path d="M22 0h16v52H22Z" fill="#6b4022"/><path d="M20 52h22q6 60-18 96Q18 100 20 52Z" fill="#dfe6e2" stroke="#93a19a" stroke-width="2"/></svg></div></div><button type="button" class="guzik glowny duzy" data-akcja>Tnij</button>`,
       klatka(dt) { x += v * dt; const n = document.getElementById("noz"); if (n) n.style.left = Math.min(100, x) + "%"; if (x > 101) etapKoniec([...traf.values()].reduce((a, b) => a + b, 0) / kr.length - zle * 8); },
       akcja() { const n = document.getElementById("noz"); n.classList.remove("ciach"); void n.offsetWidth; n.classList.add("ciach"); ton(300, .05, "square", .05); const i = kr.findIndex((k, j) => Math.abs(k - x) <= tol * 1.7 && !traf.has(j)); if (i < 0) { zle++; return; } const od = Math.abs(kr[i] - x); traf.set(i, od <= tol ? 100 : 62); document.querySelector(`[data-kr="${i}"]`).classList.add("ciete"); } };
   },
   /* patrz na kolor: blade, złote, spalone */
   smaz(m, t, guzik) {
-    const dl = (graStan.mam.includes("patelnia") ? 5.6 : 4.4) - z.nr * .06, od = 58, do_ = graStan.mam.includes("patelnia") ? 80 : 77; let p = 0;
+    const dl = (graStan.mam.includes("patelnia") ? 5.6 : 4.4) - z.tr * .06, od = 58, do_ = graStan.mam.includes("patelnia") ? 80 : 77; let p = 0;
     const mix = (a, b, q) => `rgb(${a.map((c, i) => Math.round(c + (b[i] - c) * q)).join()})`, B = [244, 226, 186], Zl = [208, 134, 42], Sp = [44, 26, 18];
     return { html: `<p class="polecenie">Kliknij, gdy będzie złote</p><div class="patelnia"><svg viewBox="0 0 380 240"><rect x="262" y="106" width="118" height="25" rx="12" fill="#3a2517"/><circle cx="160" cy="118" r="110" fill="#26302c"/><circle cx="160" cy="118" r="95" fill="#3b4843"/><g id="smazone" fill="${mix(B, Zl, 0)}"><path d="M92 84q34-28 62-4t-2 58q-42 22-66-4t6-50ZM182 74q40-18 58 14t-14 52q-34 14-54-12t10-54ZM118 158q38-22 74 2t-14 40q-46 12-62-6t2-36Z"/></g><g class="skwierczy" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".6"><path d="M80 70v-13M240 62v-13M160 60v-13M250 170v-13M76 168v-13"/></g></svg></div><div class="termometr"><i style="left:${od}%;width:${do_ - od}%"></i><b id="wskaz"></b></div><button type="button" class="guzik glowny duzy" data-akcja>${guzik || "Zdejmij"}</button>`,
       klatka(dt) { p += (dt / dl) * 100; const s = document.getElementById("smazone"); s?.setAttribute("fill", p < 68 ? mix(B, Zl, p / 68) : mix(Zl, Sp, Math.min(1, (p - 68) / 32))); const w = document.getElementById("wskaz"); if (w) w.style.left = Math.min(100, p) + "%"; if (p >= 100) etapKoniec(8); },
@@ -233,10 +262,11 @@ const MINI = {
   },
   /* przytrzymaj i puść na kresce */
   lej(m, t) {
-    const cel = 58 + Math.random() * 26; let p = 0, leje = false, bylo = false; const kol = /ketchup/i.test(t) ? "#cf2a1a" : /oliw/.test(t) ? "#7fa53a" : /kakao/.test(t) ? "#5a3420" : /kompot|malin/.test(t) ? "#a3163c" : /pomidor/.test(t) ? "#cf2a1a" : /sojow/.test(t) ? "#3d2215" : /bulion/.test(t) ? "#d9a441" : /zakwas/.test(t) ? "#d9c7a0" : /limonk/.test(t) ? "#a9cf4a" : /espresso/.test(t) ? "#3d2215" : /cytryn/.test(t) ? "#f5d432" : /panko|masł|olej/.test(t) ? "#e0a53c" : /rosół/.test(t) ? "#d9a441" : "#fdf8e6";
-    return { html: `<p class="polecenie">Przytrzymaj i puść równo z kreską</p><div class="naczynie"><div class="strumien" id="strumien" style="background:${kol}"></div><div class="plyn" id="plyn" style="background:${kol}"></div><i class="miarka" style="bottom:${cel}%"></i></div><button type="button" class="guzik glowny duzy" data-lej>Przytrzymaj</button>`,
-      trzymaj(tak) { if (tak && !bylo) { leje = true; ton(420, .15, "sine", .04); } else if (!tak && leje) { leje = false; bylo = true; const od = Math.abs(p - cel); etapKoniec(od < 3.5 ? 100 : 100 - (od - 3.5) * 4.5); } document.getElementById("strumien")?.classList.toggle("leci", leje); },
-      klatka(dt) { if (!leje) return; p += (34 + z.nr) * dt; const e = document.getElementById("plyn"); if (e) e.style.height = Math.min(100, p) + "%"; if (p >= 100) { leje = false; bylo = true; etapKoniec(10); } } };
+    const cel = 58 + Math.random() * 26; let p = 0, leje = false, bylo = false; const kol = m.etapy[m.nr][3] || /ketchup/i.test(t) ? "#cf2a1a" : /oliw/.test(t) ? "#7fa53a" : /kakao/.test(t) ? "#5a3420" : /kompot|malin/.test(t) ? "#a3163c" : /pomidor/.test(t) ? "#cf2a1a" : /sojow/.test(t) ? "#3d2215" : /bulion/.test(t) ? "#d9a441" : /zakwas/.test(t) ? "#d9c7a0" : /limonk/.test(t) ? "#a9cf4a" : /espresso/.test(t) ? "#3d2215" : /cytryn/.test(t) ? "#f5d432" : /panko|masł|olej/.test(t) ? "#e0a53c" : /rosół/.test(t) ? "#d9a441" : "#fdf8e6";
+    return { html: `<p class="polecenie" id="lejInfo">Przytrzymaj i puść równo z kreską</p><div class="naczynie" data-lej><div class="strumien" id="strumien" style="background:${kol}"></div><div class="plyn" id="plyn" style="background:${kol}"></div><i class="miarka" style="bottom:${cel}%"></i></div><button type="button" class="guzik glowny duzy" data-lej>Przytrzymaj</button>`,
+      /* za wczesne puszczenie albo przerwany dotyk tylko zatrzymuje lanie, można lać dalej */
+      trzymaj(tak, przerwane) { if (tak && !bylo && !leje) { leje = true; ton(420, .15, "sine", .04); } else if (!tak && leje) { leje = false; if (przerwane || p < cel - 14) { document.getElementById("lejInfo").textContent = "Jeszcze trochę. Przytrzymaj dalej"; } else { bylo = true; const od = Math.abs(p - cel); etapKoniec(od < 3.5 ? 100 : 100 - (od - 3.5) * 4.5); } } document.getElementById("strumien")?.classList.toggle("leci", leje); },
+      klatka(dt) { if (!leje) return; p += (34 + z.tr) * dt; const e = document.getElementById("plyn"); if (e) e.style.height = Math.min(100, p) + "%"; if (p >= 100) { leje = false; bylo = true; etapKoniec(10); } } };
   }
 };
 
@@ -246,11 +276,13 @@ function tik(dt) {
   if (z.przyszlo < z.ile) { z.czekaj -= dt; if (z.czekaj <= 0 || z.miejsca.every((m) => !m)) wpusc(); }
   document.getElementById("gKolejka").textContent = `Klienci: ${z.przyszlo} z ${z.ile}`;
   z.miejsca.forEach((k, i) => {
-    if (!k || k.stan !== "czeka") return; const robi = z.m?.i === i; if (!graStan.spokojnie) k.zostalo -= dt * (robi ? .45 : 1);
+    if (!k || k.stan !== "czeka") return; const robi = z.m?.i === i; if (!graStan.spokojnie) k.zostalo -= dt * (robi ? .45 : 1) * (1 + .08 * z.stoly.filter((s) => s?.brudny).length);
+    if (robi) k.zostalo = Math.max(k.zostalo, k.max * .04); // danie, które już robisz, nie przepadnie
     const q = k.zostalo / k.max, n = q > .65 ? 2 : q > .35 ? 1 : 0; if (n !== k.nastroj) { k.nastroj = n; rysujGoscia(i); } else { const p = document.querySelector(`.gosc[data-i="${i}"] .cierpliwosc i`); if (p) p.style.width = Math.max(0, q * 100) + "%"; }
     if (k.zostalo <= 0) { if (robi) { z.m = null; stanowiskoPuste("Za późno"); } z.uciekli++; ton(140, .4, "sawtooth", .05); odchodzi(i, "zly", los(TEKSTY[z.e].uciekl)); [0, 1, 2].forEach((j) => j !== i && rysujGoscia(j)); }
   });
-  const g = z.m?.gra; if (g && !g.stop) g.klatka?.(dt);
+  tikSali(dt); if (z?.nr >= 300000) tikNocy(dt);
+  const g = z?.m?.gra; if (g && !g.stop) g.klatka?.(dt);
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-gra], [data-wez], [data-zam], [data-dodatek]"); if (!b) return; const x = b.dataset;
@@ -258,11 +290,14 @@ document.addEventListener("click", (e) => {
   if (x.gra === "dzien") zacznijDzien(+x.nr); if (x.gra === "menu") { graRysuj(); scrollTo(0, 0); } if (x.gra === "wyjdz") { graStop(); graRysuj(); } if (x.gra === "obsluz") obsluz(+x.i);
   if (x.gra === "remanent") { remanent(); scrollTo(0, 0); } if (x.gra === "paczki") dokupWszystko(); if (x.gra === "przydzial") odbierzPrzydzial();
   if (x.gra === "paczka" && kupPaczke(x.co, epoka(nastepnyDzien()))) { ton(880, .12, "triangle"); remanent(); document.querySelector(`[data-co="${x.co}"]`)?.focus({ preventScroll: true }); }
-  if (x.gra === "kup") { const c = ULEPSZENIA[x.co][2]; if (graStan.zl >= c) { graStan.zl -= c; graStan.mam.push(x.co); graZapisz(); graRysuj(); powiedz(`${ULEPSZENIA[x.co][0]} już w barze`); } }
+  if (x.gra === "kup") { const c = sprzet()[x.co][2]; if (graStan.zl >= c) { graStan.zl -= c; graStan.mam.push(x.co); graZapisz(); graRysuj(); powiedz(`${sprzet()[x.co][0]} już w barze`); } }
 });
-document.addEventListener("pointerdown", (e) => { const g = z?.m?.gra; if (!g || g.stop) return; if (e.target.closest("[data-akcja]")) g.akcja?.(); if (e.target.closest("[data-lej]")) { e.preventDefault(); g.trzymaj(true); } });
-["pointerup", "pointercancel"].forEach((t) => document.addEventListener(t, () => { const g = z?.m?.gra; if (g && !g.stop) g.trzymaj?.(false); }));
-document.addEventListener("keydown", (e) => { const g = z?.m?.gra; if (e.code !== "Space" || !g || g.stop || !(g.akcja || g.trzymaj)) return; e.preventDefault(); if (e.repeat) return; g.akcja?.(); g.trzymaj?.(true); });
-document.addEventListener("keyup", (e) => { const g = z?.m?.gra; if (e.code === "Space" && g && !g.stop && (g.akcja || g.trzymaj)) { e.preventDefault(); g.trzymaj?.(false); } });
+document.addEventListener("pointerdown", (e) => { const g = z?.m?.gra; if (!g || g.stop) return; if (e.target.closest("[data-akcja]")) g.akcja?.(); const l = e.target.closest("[data-lej]"); if (l && g.trzymaj && !e.button) { e.preventDefault(); getSelection()?.removeAllRanges(); try { l.setPointerCapture(e.pointerId); } catch { /* starsza przeglądarka */ } g.trzymaj(true); } });
+["dragstart", "selectstart"].forEach((t) => document.addEventListener(t, (e) => { if (z?.m && e.target.closest?.("#stanowisko") || e.target.parentElement?.closest?.("[data-lej], [data-akcja]")) e.preventDefault(); }));
+addEventListener("blur", () => { const g = z?.m?.gra; if (g && !g.stop) g.trzymaj?.(false, true); });
+["pointerup", "pointercancel"].forEach((t) => document.addEventListener(t, () => { const g = z?.m?.gra; if (g && !g.stop) g.trzymaj?.(false, t === "pointercancel"); }));
+let spacja = false; // spacja użyta w grze nie może przy okazji kliknąć przycisku na stronie
+document.addEventListener("keydown", (e) => { const g = z?.m?.gra; if (e.code !== "Space" || !g || g.stop || !(g.akcja || g.trzymaj)) return; e.preventDefault(); spacja = true; if (e.repeat) return; g.akcja?.(); g.trzymaj?.(true); });
+document.addEventListener("keyup", (e) => { if (e.code === "Space" && spacja) { spacja = false; e.preventDefault(); } const g = z?.m?.gra; if (e.code === "Space" && g && !g.stop && (g.akcja || g.trzymaj)) { e.preventDefault(); g.trzymaj?.(false); } });
 document.addEventListener("contextmenu", (e) => { if (e.target.closest("[data-lej]")) e.preventDefault(); });
 document.addEventListener("change", (e) => { if (e.target.id === "spokojnie") { graStan.spokojnie = e.target.checked; graZapisz(); } });

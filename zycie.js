@@ -37,7 +37,7 @@ const STALI = {
     ["Dostałam szóstkę! Pani zjadła dwa kawałki i poprosiła o kopię. Dla Was też mam, z rysunkiem.", ["Wkleję do zeszytu Heli", "Tylko równo. I proszę podpisać, że to moje."], ["A babcia co na to?", "Powiedziała „no, no”. To u niej jak dwie szóstki."]]],
     dar: ["Szarlotka na szóstkę", "Przepis babci Leny, wreszcie z miarami."], przepis: "szarlotka" }
 };
-const odcinek = (id) => graStan.znajomi[id] || 0, pamiatka = (id) => odcinek(id) >= 3, staliEpoki = (e) => Object.keys(STALI).filter((k) => STALI[k].e === e);
+const odcinek = (id) => stanE(STALI[id].e).znajomi[id] || 0, pamiatka = (id) => odcinek(id) >= 3, staliEpoki = (e) => Object.keys(STALI).filter((k) => STALI[k].e === e);
 const wstaw = (svg, x, y, w, h) => svg.replace("<svg ", `<svg x="${x}" y="${y}" width="${w}" height="${h}" `);
 const fotka = (srodek, tlo) => `<svg viewBox="0 0 120 100" aria-hidden="true"><rect x="2" y="2" width="116" height="96" fill="#fbf6e6"/><rect x="2" y="2" width="116" height="96" fill="none" stroke="#fbf6e6" stroke-width="4" stroke-dasharray="4 3"/><rect x="9" y="9" width="102" height="82" fill="${tlo}"/>${srodek}</svg>`;
 const slonecznik = (x, y, r) => `<g transform="translate(${x} ${y})">${[0, 45, 90, 135].map((k) => `<ellipse rx="${r}" ry="${r * .32}" transform="rotate(${k})" fill="#f2b632"/>`).join("")}<circle r="${r * .4}" fill="#6b3d1c"/></g>`;
@@ -83,12 +83,13 @@ const ZDARZENIA = {
 };
 /* plan dnia: kto stały przyjdzie i co się wydarzy */
 function planDnia(nr, e) {
-  z.pamiatki = []; z.premie = []; z.plan = {}; staliEpoki(e).sort((a, b) => odcinek(a) - odcinek(b)).slice(0, 2).forEach((id, i) => { z.plan[2 + i * 2] = { staly: id }; });
+  staliEpoki(e).sort((a, b) => odcinek(a) - odcinek(b)).slice(0, 2).forEach((id, i) => { z.plan[2 + i * 2] = { staly: id }; });
+  if (nr > 10 && !rokDnia(nr).niespodzianka) return planRoku(nr, e); if (nr > 10) { planRoku(nr, e); z.hit = null; }
   if ((nr === 1 || nr === 6) && !graStan.gwiazdki[nr]) return;
-  const pula = tasuj(Object.keys(ZDARZENIA).filter((k) => ZDARZENIA[k].e === e && nr % 5.01 >= (ZDARZENIA[k].od || 0))).sort((a, b) => (graStan.widziane[a] || 0) - (graStan.widziane[b] || 0)), id = pula[0], d = ZDARZENIA[id];
+  const pula = tasuj(Object.keys(ZDARZENIA).filter((k) => ZDARZENIA[k].e === e && !ZDARZENIA[k].rok && poziom(nr) >= (ZDARZENIA[k].od || 0))).sort((a, b) => (graStan.widziane[a] || 0) - (graStan.widziane[b] || 0)), id = pula[0], d = ZDARZENIA[id];
   graStan.widziane[id] = (graStan.widziane[id] || 0) + 1; z.zd = id; let ef = d.ef;
   if (d.gosc) z.plan[3] = { gosc: id };
-  if (d.danie) { z.hit = d.danie === "?" ? los(NOWE[(nr - 1) % 5]) : d.danie; if (d.danie === "?") ef += ` Hit dnia: ${danieO(z.hit)[e].tytul}.`; }
+  if (d.danie) { z.hit = d.danie === "?" ? los(noweDania(nr)) : d.danie; if (d.danie === "?") ef += ` Hit dnia: ${danieO(z.hit)[e].tytul}.`; }
   if (id === "dostawa") { const p = Object.keys(potrzebne(nr)).sort((a, b) => zostalo(a) - zostalo(b)).slice(0, 3); p.forEach((x) => { graStan.magazyn[x] = zostalo(x) + PACZKA; }); ef = `Za darmo do spiżarni: ${p.map((x) => PRODUKTY[x][0]).join(", ")}.`; }
   graZapisz(); return `<div class="zdarzenie"><small>Dziś w barze</small><h2>${d.t}</h2><p>${d.o}</p><p class="efekt">${ef}</p><button type="button" class="guzik glowny duzy" data-gra="koniec-przerwy">Otwieram bar</button></div>`;
 }
@@ -97,6 +98,7 @@ function goscPlanu(n) {
   const p = z.plan[n], g = {};
   if (p?.staly) { const s = STALI[p.staly]; Object.assign(g, { staly: p.staly, n: s.n, cechy: s.c, ziarno: s.z, id: s.danie, wzor: pamiatka(p.staly) ? "To co zawsze: %." : "Dla mnie jak zwykle: %." }); }
   else if (p?.gosc) { const x = ZDARZENIA[p.gosc].gosc; Object.assign(g, { gosc: p.gosc, n: x.n, cechy: x.cechy, ziarno: 21, wzor: x.tekst }); }
+  else if (z.rok) goscRoku(n, g);
   else if (z.hit) { g.id = z.hit; if (z.zd === "wycieczka") Object.assign(g, { n: ["Ania z 3b", "Tomek z 3b", "Beatka z 3b", "Robert z 3b", "Kasia z 3b", "Piotrek z 3b"][n % 6], cechy: n % 2 ? "dziecko grzywka" : "dziecko dlugie", wzor: los(["%! %!", "Pani powiedziała, że wolno: %.", "Ja też %! I on też!", "Czy będzie dokładka? %."]) }); }
   return g;
 }
@@ -132,11 +134,11 @@ const OZDOBY = {
 const maOzdobe = (id) => graStan.ozdoby[id] != null, wisi = (id) => graStan.ozdoby[id] === true, ozdobyEpoki = (e) => Object.keys(OZDOBY).filter((k) => OZDOBY[k].e === e);
 const ozdobaRys = (id) => (window.ZDJECIA?.[`w-${id}.webp`] ? `<img src="${plik(`w-${id}.webp`)}" alt="">` : `<svg viewBox="0 0 ${OZDOBY[id].w || 100} 100" aria-hidden="true">${OZDOBY[id].rys()}</svg>`);
 const styleBaru = (e) => ozdobyEpoki(e).filter((k) => wisi(k) && OZDOBY[k].gdzie === "styl").map((k) => " w-" + k).join("");
-const scianaHtml = (e) => { const o = ozdobyEpoki(e).filter((k) => wisi(k) && OZDOBY[k].gdzie === "sciana").map((k) => `<span data-w="${k}">${ozdobaRys(k)}</span>`), p = Object.keys(STALI).filter((k) => pamiatka(k) && (e === "dzis" || STALI[k].e === e) && !(k === "jacus" && e === "dzis" && pamiatka("jacek"))).map((k) => `<span class="mala" title="${STALI[k].dar[0]}">${PAMIATKI[k]()}</span>`), pas = ["girlanda", "lampki"].find((k) => OZDOBY[k].e === e && wisi(k)); return `<div class="sciana-w">${pas ? pasGory(pas) : ""}${o.length + p.length ? `<div class="na-scianie">${o.concat(p).join("")}</div>` : ""}</div>`; };
+const scianaHtml = (e) => { const o = ozdobyEpoki(e).filter((k) => wisi(k) && OZDOBY[k].gdzie === "sciana").map((k) => `<span data-w="${k}">${ozdobaRys(k)}</span>`), p = staliEpoki(e).filter(pamiatka).map((k) => `<span class="mala" title="${STALI[k].dar[0]}">${PAMIATKI[k]()}</span>`), pas = ["girlanda", "lampki"].find((k) => OZDOBY[k].e === e && wisi(k)); return `<div class="sciana-w">${pas ? pasGory(pas) : ""}${o.length + p.length ? `<div class="na-scianie">${o.concat(p).join("")}</div>` : ""}</div>`; };
 const pasGory = (id) => `<div class="pas-gory ${id}">${Array.from({ length: 26 }, (_, i) => `<i style="--n:${i}"></i>`).join("")}</div>`;
 const ladaHtml = (e) => ozdobyEpoki(e).filter((k) => wisi(k) && OZDOBY[k].gdzie === "lada").map((k) => `<span class="na-ladzie">${ozdobaRys(k)}</span>`).join("") + (z?.zd === "swiatlo" ? `<span class="swieca" style="left:18%"></span><span class="swieca" style="left:50%"></span><span class="swieca" style="left:82%"></span>` : "");
 function odswiezSciane() { const s = document.querySelector(".gra .lada .sciana-w"); if (s && z) s.outerHTML = scianaHtml(z.e); }
-const dniaNr = (e) => (e === epoka(nastepnyDzien()) ? nastepnyDzien() : e === "kiedys" ? 5 : 6);
+const dniaNr = (e) => (e === epoka(nastepnyDzien()) ? nastepnyDzien() : e === "kiedys" ? 5 : 10);
 function wystrojHtml(e) {
   const s = staliEpoki(e)[1];
   return `<section class="wystroj"><h2>Wystrój baru</h2><p>Każda ozdoba sprawia, że klienci czekają trochę chętniej. ${e === "kiedys" ? "Wystrój z dzisiejszych czasów kupisz po przełączeniu na Dziś." : "Rzeczy z PRL kupisz po przełączeniu na Kiedyś."}</p>

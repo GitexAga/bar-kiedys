@@ -9,8 +9,11 @@ const pamiec = {
 };
 let wersja = pamiec.czytaj("wersja", "kiedys");      // "kiedys" albo "dzis"
 const ugotowane = pamiec.czytaj("ugotowane", {});    // np. { "jajka-dzis": 5 } (liczba gwiazdek)
-let zakupy = pamiec.czytaj("zakupy", []);            // [{ nazwa, ile, j, dzial, jest }]
-const mam = new Set(pamiec.czytaj("mam", []));       // co jest w lodówce i szafce
+let zakupy = pamiec.czytaj(wersja === "dzis" ? "zakupy_dzis" : "zakupy", []);            // [{ nazwa, ile, j, dzial, jest }]
+const mam = new Set(pamiec.czytaj(wersja === "dzis" ? "mam_dzis" : "mam", []));       // co jest w lodówce i szafce
+/* każda kuchnia ma własną lodówkę i listę zakupów */
+const klucz = (k) => (wersja === "dzis" ? k + "_dzis" : k);
+function wczytajDom(w) { wersja = w; zakupy = pamiec.czytaj(klucz("zakupy"), []); mam.clear(); pamiec.czytaj(klucz("mam"), []).forEach((x) => mam.add(x)); }
 const porcje = {};                                   // wybrana liczba porcji dla dania
 let filtr = "wszystko";
 
@@ -48,8 +51,10 @@ let dymekCzas;
 function powiedz(tekst) { $("dymek").textContent = tekst; $("dymek").classList.add("widac"); clearTimeout(dymekCzas); dymekCzas = setTimeout(() => $("dymek").classList.remove("widac"), 2600); }
 
 function ustawWersje(w) {
+  if (w !== epokaGry) { przelaczGre(w); wczytajDom(w); }
   wersja = w; pamiec.zapisz("wersja", w); document.documentElement.dataset.wersja = w;
   document.querySelectorAll("[data-ustaw]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.ustaw === w)); zmienRadio(w);
+  const l = document.getElementById("doOgrodu"); if (l) l.textContent = w === "kiedys" ? "Ogródek" : "Szklarnia";
 }
 
 /* ---------- 3. EKRANY ---------- */
@@ -60,12 +65,13 @@ const ekrany = {
     const dnia = PRZEPISY[Math.floor(Date.now() / 864e5) % PRZEPISY.length];
     const testy = { wszystko: () => true, szybko: (d) => d[wersja].czas <= 35, "bez mięsa": (d) => d[wersja].bezMiesa, "na słodko": (d) => d.rodzaj === "Deser" || d[wersja].slodkie };
     const dzis = new Date(), h = dzis.getHours();
-    return `<section class="kuchnia-gora"><h1>Smaki PRL. Ugotuj je dwa razy.</h1><p>Raz jak babcia, raz jak dzisiaj. Klikaj przedmioty w kuchni albo stań za ladą.</p><a class="guzik glowny" href="#gra">Zagraj: prowadź bar</a></section>
-      <section class="scena" tabindex="-1">${(wersja === "dzis" ? kuchniaDzis : kuchnia)({ dzien: dzis.getDate(), tydzien: dzis.toLocaleDateString("pl-PL", { weekday: "long" }), pieczatek: Object.keys(ugotowane).length, wieczor: h >= 19 || h < 6 })}</section>
+    return `<section class="kuchnia-gora"><h1>${wersja === "kiedys" ? "Kuchnia pani Haliny" : "Kuchnia Heli"}</h1><p>${wersja === "kiedys" ? "Smaki PRL. Za oknem ogródek, za ścianą bar mleczny." : "Te same dania pół wieku później. Za oknem szklarnia, w telefonie dostawy."}</p><a class="guzik glowny" href="#gra">${graStan.d > 1 ? `Graj dalej: ${dataTekst(graStan.d)}` : "Zacznij grę"}</a></section>
+      <section class="scena" tabindex="-1">${(wersja === "dzis" ? kuchniaDzis : kuchnia)({ dzien: dzis.getDate(), tydzien: dzis.toLocaleDateString("pl-PL", { weekday: "long" }), pieczatek: Object.keys(ugotowane).filter((k) => k.endsWith("-" + wersja)).length * 2, wieczor: h >= 19 || h < 6 })}</section>
       ${ochotaHtml()}
       <section class="tablica"><h2>${wersja === "kiedys" ? "Dziś w barze" : "Karta dań"}</h2><div class="rzad filtry">${Object.keys(testy).map((f) => `<button type="button" class="filtr" data-filtr="${f}" aria-pressed="${f === filtr}">${f[0].toUpperCase() + f.slice(1)}</button>`).join("")}</div>
       <ul class="lista">${[...odkryteDodatki(wersja).reverse(), ...PRZEPISY].filter(testy[filtr]).map((d) => `<li><a class="pozycja" href="#danie/${d.id}"><span class="mini">${obraz(d.id, wersja)}</span><span><h3>${d[wersja].tytul}</h3><small>${d[wersja].opis}</small></span><span class="czas">${czas(d[wersja].czas)}</span></a></li>`).join("")}</ul>${czekaDodatkow(wersja) ? `<a class="czeka" href="#gra"><b>Czeka jeszcze ${czekaDodatkow(wersja)} ${odmien(czekaDodatkow(wersja), "przepis")}.</b> Odkrywasz je w grze, po każdym dniu w barze.</a>` : ""}</section>`;
   },
+  ogrod: () => ogrodEkran(), aparat: () => aparatEkran(), dostawy: () => (wersja === "dzis" ? dostawyEkran() : ekrany.menu()),
   gra: () => graEkran(), // cała gra jest w pliku gra.js
   /* LODÓWKA I SZAFKA: zaznaczasz produkty, obok widać, co z nich ugotujesz */
   polki(miejsce = "lodowka") {
@@ -130,6 +136,8 @@ function kliknijPrzedmiot(co, el) {
   if (co === "czajnik") { el.classList.add("gotuje"); for (let i = 0; i < 9; i++) ton(1500 + i * 70, .3, "sine", .02 + i * .004, i * .22); setTimeout(() => el.classList.remove("gotuje"), 3200); powiedz("Woda się gotuje. Herbata czy ramen?"); }
   if (co === "ziola") powiedz(RADY[Math.floor(Math.random() * RADY.length)]);
   if (co === "kartka") idz("kartka", 200);
+  if (co === "ogrod") przejdz("ogrod", wersja === "kiedys" ? ["36%", "16%"] : ["42%", "18%"]);
+  if (co === "aparat") idz("aparat", 200); if (co === "telefon") idz("dostawy", 200);
   if (co === "garnek") idz("danie/" + PRZEPISY[Math.floor(Math.random() * PRZEPISY.length)].id, 900);
   if (co === "przelacz") { ustawWersje(wersja === "kiedys" ? "dzis" : "kiedys"); pokaz(false); }
   if (co === "radio") pokazRadio(true);   // plik radio.js
@@ -142,10 +150,11 @@ let przewin = 0; // na telefonie kuchnię przesuwa się palcem
 function pokaz(doGory = true) {
   przewin = document.querySelector(".scena")?.scrollLeft ?? przewin;
   const [nazwa, id] = (location.hash.slice(1) || "menu").split("/");
-  if (nazwa !== "gra" || doGory) graStop();
+  if (nazwa !== "gra" || doGory) graStop(); if (nazwa !== "dostawy") dostawyStop();
   $("ekran").innerHTML = (ekrany[nazwa] || ekrany.menu)(id);
   document.querySelectorAll(".pasek nav a").forEach((a) => a.classList.toggle("tu", a.hash.split("/")[0] === "#" + nazwa));
   const zostalo = zakupy.filter((z) => !z.jest).length; $("ileZakupow").hidden = !zostalo; $("ileZakupow").textContent = zostalo;
+  if (nazwa === "ogrod") { const s = document.querySelector(".scena"); if (s && s.scrollWidth > s.clientWidth) s.scrollLeft = 270; }
   if (nazwa === "menu") { oznaczRadio(); const s = document.querySelector(".scena"); if (s) s.scrollLeft = przewin; }
   if (nazwa === "zeszyt") { const t = document.querySelector(".zakladki-z [aria-current]"), n = t?.parentElement; if (n) { n.scrollTop = t.offsetTop - n.offsetTop - 160; n.scrollLeft = t.offsetLeft - n.offsetLeft - 60; } }
   if (nazwa === "sciaga") przeliczMiare(); if (doGory && !(nazwa === "zeszyt" && id)) scrollTo(0, 0);
@@ -158,7 +167,7 @@ function dodajDoZakupow(id) {
     const jest = zakupy.find((z) => z.nazwa === nazwa && z.j === j && !z.jest);
     if (jest) jest.ile += q * mn; else zakupy.push({ nazwa, j, dzial, ile: q * mn, jest: false });
   });
-  pamiec.zapisz("zakupy", zakupy); pokaz(false); powiedz("Dodano do zakupów");
+  pamiec.zapisz(klucz("zakupy"), zakupy); pokaz(false); powiedz("Dodano do zakupów");
 }
 
 /* ---------- 4. GOTOWANIE ---------- */
@@ -201,11 +210,11 @@ setInterval(tykaj, 1000);
 document.addEventListener("click", (e) => {
   const cel = e.target.closest("[data-cel]"); if (cel) return kliknijPrzedmiot(cel.dataset.cel, cel);
   const b = e.target.closest("button, a"); if (!b) return; const x = b.dataset;
-  if (x.ustaw) { ustawWersje(x.ustaw); if (!g && !z) pokaz(false); }
+  if (x.ustaw && x.ustaw !== wersja && (z || D)) return powiedz("Najpierw skończ tę zmianę, potem zmienisz kuchnię"); if (x.ustaw) { ustawWersje(x.ustaw); if (!g && !z) pokaz(false); }
   if (x.wersjaTalonu) ustawWersje(x.wersjaTalonu);
   if (x.ochota != null || x.ochotaDalej != null) { if (x.ochota != null) { ochota = x.ochota === ochota ? "" : x.ochota; ochotaNr = 0; } else ochotaNr++; $("ochota").outerHTML = ochotaHtml(); }
-  if (x.mam) { mam.has(x.mam) ? mam.delete(x.mam) : mam.add(x.mam); pamiec.zapisz("mam", [...mam]); b.setAttribute("aria-pressed", mam.has(x.mam)); $("zTego").innerHTML = zTego(); }
-  if (b.id === "oproznij") { mam.clear(); pamiec.zapisz("mam", []); pokaz(false); }
+  if (x.mam) { mam.has(x.mam) ? mam.delete(x.mam) : mam.add(x.mam); pamiec.zapisz(klucz("mam"), [...mam]); b.setAttribute("aria-pressed", mam.has(x.mam)); $("zTego").innerHTML = zTego(); }
+  if (b.id === "oproznij") { mam.clear(); pamiec.zapisz(klucz("mam"), []); pokaz(false); }
   if (x.filtr) { filtr = x.filtr; pokaz(false); }
   if (x.porcje) { const d = danieO(location.hash.split("/")[1]); porcje[d.id + wersja] = Math.max(1, Math.min(60, ile(d, wersja) + +x.porcje)); pokaz(false); }
   if (x.dokup) dodajDoZakupow(x.dokup);
@@ -216,12 +225,12 @@ document.addEventListener("click", (e) => {
   if (id === "dalej") krok(1); if (id === "wstecz") krok(-1); if (id === "zamknij" || id === "zamknij2") zakoncz(); if (id === "czytaj") czytajNaGlos();
   if (id === "ratunku") { $("ratunek").hidden = false; b.hidden = true; }
   if (id === "minutnik") { const k = g.d[g.w].kroki[g.nr]; nowyMinutnik(k.t, k.m); b.textContent = "Odliczam"; b.disabled = true; }
-  if (id === "drukuj") print(); if (id === "wyczysc") { zakupy = []; pamiec.zapisz("zakupy", zakupy); pokaz(); }
+  if (id === "drukuj") print(); if (id === "wyczysc") { zakupy = []; pamiec.zapisz(klucz("zakupy"), zakupy); pokaz(); }
   if (id === "kopiuj") navigator.clipboard?.writeText(zakupy.filter((z) => !z.jest).map((z) => `- ${z.nazwa}: ${wSklepie(z)}`).join("\n")).then(() => powiedz("Skopiowano listę"), () => powiedz("Nie udało się skopiować"));
 });
 document.addEventListener("input", (e) => {
   const o = e.target; if (o.closest(".porownanie")) o.closest(".porownanie").style.setProperty("--p", o.value + "%");
-  if (o.dataset.kupione) { zakupy[o.dataset.kupione].jest = o.checked; pamiec.zapisz("zakupy", zakupy); const n = zakupy.filter((z) => !z.jest).length; $("ileZakupow").hidden = !n; $("ileZakupow").textContent = n; }
+  if (o.dataset.kupione) { zakupy[o.dataset.kupione].jest = o.checked; pamiec.zapisz(klucz("zakupy"), zakupy); const n = zakupy.filter((z) => !z.jest).length; $("ileZakupow").hidden = !n; $("ileZakupow").textContent = n; }
   if (["ileMiar", "miara", "produkt"].includes(o.id)) przeliczMiare();
 });
 document.addEventListener("keydown", (e) => { const cel = e.target.closest?.("[data-cel]"); if (cel && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); kliknijPrzedmiot(cel.dataset.cel, cel); } if (!g) return; if (e.key === "ArrowRight") krok(1); if (e.key === "ArrowLeft") krok(-1); if (e.key === "Escape") zakoncz(); });

@@ -33,7 +33,7 @@ function dostawa(pierwsza) {
   const t = pierwsza ? {} : { ...graStan.sklep.towar }, nowe = tasuj(PRL.filter((p) => p !== "ocet")).slice(0, pierwsza ? 15 : 7); nowe.forEach((p) => { t[p] = (t[p] || 0) + 1 + Math.floor(Math.random() * 2); }); t.ocet = 9;
   graStan.sklep.towar = t; graStan.sklep.dostawa++; graZapisz(); return nowe;
 }
-function doDomu(id, ile = 1) { if (id !== "dodatki") graStan.magazyn[id] = zostalo(id) + PACZKA * ile; graZapisz(); mam.add(id); pamiec.zapisz("mam", [...mam]); zakupy.forEach((x) => { if (!x.jest && produktZ(x.nazwa) === id) x.jest = true; }); pamiec.zapisz("zakupy", zakupy); }
+function doDomu(id, ile = 1) { if (id !== "dodatki") graStan.magazyn[id] = zostalo(id) + PACZKA * ile; graZapisz(); mam.add(id); pamiec.zapisz(klucz("mam"), [...mam]); zakupy.forEach((x) => { if (!x.jest && produktZ(x.nazwa) === id) x.jest = true; }); pamiec.zapisz(klucz("zakupy"), zakupy); }
 
 /* ---------- EKRANY ---------- */
 function sklepEkran(co) {
