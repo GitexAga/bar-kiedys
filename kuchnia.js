@@ -30,7 +30,7 @@ const ZA_SZYBA = { mozzarella: [122, 284], feta: [272, 284], twarog: [122, 502],
 /* krótsze podpisy na półkach w lodówce */
 const KROTKO = { kefir: "kefir", pietruszka: "pietruszka", owoce: "owoce", mieso: "mielone" };
 /* w wersji jednoplikowej grafiki siedzą w obiekcie ZDJECIA, w folderze to zwykłe pliki */
-const plik = (n) => (window.ZDJECIA && window.ZDJECIA[n]) || "zdjecia/" + n;
+const plik = (n) => (window.ZDJECIA && window.ZDJECIA[n]) || n;
 
 /* SCENA: kolory bierze z style.css (--k...), dlatego kuchnia zmienia się razem z przełącznikiem Kiedyś / Dziś */
 /* KUCHNIA „DZIŚ”: grafika, a na niej klikalne miejsca */
